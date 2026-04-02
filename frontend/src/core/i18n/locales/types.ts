@@ -59,6 +59,8 @@ export interface Translations {
   // Input Box
   inputBox: {
     placeholder: string;
+    remoteThreadRunning: string;
+    syncingThreadStatus: string;
     createSkillPrompt: string;
     addAttachments: string;
     mode: string;

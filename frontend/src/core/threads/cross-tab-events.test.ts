@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const {
+  clearOwnedThreadRunMarker,
   THREAD_RUN_HEARTBEAT_STALE_AFTER_MS,
   createThreadRunMarker,
   deriveRemoteThreadStreaming,
@@ -9,6 +10,22 @@ const {
   isRemoteThreadRunActive,
   getThreadSessionSyncAction,
 } = await import(new URL("./cross-tab-events.ts", import.meta.url).href);
+
+class MemoryStorage {
+  #store = new Map();
+
+  getItem(key) {
+    return this.#store.get(key) ?? null;
+  }
+
+  removeItem(key) {
+    this.#store.delete(key);
+  }
+
+  setItem(key, value) {
+    this.#store.set(key, value);
+  }
+}
 
 void test("returns focused query invalidations for upload updates", () => {
   const queryKeys = getInvalidationQueryKeys({
@@ -148,4 +165,27 @@ void test("treats only fresh foreign run markers as active remote runs", () => {
     }),
     false,
   );
+});
+
+void test("clearOwnedThreadRunMarker preserves a foreign marker", () => {
+  const storage = new MemoryStorage();
+  const threadId = "thread-1";
+  storage.setItem(
+    `deerflow.thread-sync.run.${threadId}`,
+    JSON.stringify(
+      createThreadRunMarker({
+        originTabId: "tab-b",
+        threadId,
+        updatedAt: 1_000,
+      }),
+    ),
+  );
+
+  clearOwnedThreadRunMarker({
+    storage,
+    tabId: "tab-a",
+    threadId,
+  });
+
+  assert.notEqual(storage.getItem(`deerflow.thread-sync.run.${threadId}`), null);
 });

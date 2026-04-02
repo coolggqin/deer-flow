@@ -17,11 +17,12 @@ import type { UploadedFileInfo } from "../uploads";
 import { uploadFiles } from "../uploads";
 
 import {
-  clearThreadRunMarker,
+  clearCurrentTabThreadRunMarker,
   publishThreadSyncEvent,
   THREAD_RUN_HEARTBEAT_INTERVAL_MS,
   writeThreadRunMarker,
 } from "./cross-tab-events";
+import { getStreamErrorMessage } from "./errors";
 import { deriveThreadStreamSync } from "./stream-sync";
 import type { AgentThread, AgentThreadState } from "./types";
 
@@ -38,29 +39,6 @@ export type ThreadStreamOptions = {
   onFinish?: (state: AgentThreadState) => void;
   onToolEnd?: (event: ToolEndEvent) => void;
 };
-
-function getStreamErrorMessage(error: unknown): string {
-  if (typeof error === "string" && error.trim()) {
-    return error;
-  }
-  if (error instanceof Error && error.message.trim()) {
-    return error.message;
-  }
-  if (typeof error === "object" && error !== null) {
-    const message = Reflect.get(error, "message");
-    if (typeof message === "string" && message.trim()) {
-      return message;
-    }
-    const nestedError = Reflect.get(error, "error");
-    if (nestedError instanceof Error && nestedError.message.trim()) {
-      return nestedError.message;
-    }
-    if (typeof nestedError === "string" && nestedError.trim()) {
-      return nestedError;
-    }
-  }
-  return "Request failed.";
-}
 
 export function useThreadStream({
   threadId,
@@ -218,7 +196,7 @@ export function useThreadStream({
     const activeThreadId = threadIdRef.current;
     if (!thread.isLoading || !activeThreadId) {
       if (activeThreadId) {
-        clearThreadRunMarker(activeThreadId);
+        clearCurrentTabThreadRunMarker(activeThreadId);
       }
       return;
     }
@@ -233,7 +211,7 @@ export function useThreadStream({
     return () => {
       window.clearInterval(heartbeat);
       if (threadIdRef.current) {
-        clearThreadRunMarker(threadIdRef.current);
+        clearCurrentTabThreadRunMarker(threadIdRef.current);
       }
     };
   }, [onStreamThreadId, thread.isLoading]);

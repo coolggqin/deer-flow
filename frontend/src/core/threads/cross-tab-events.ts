@@ -1,3 +1,10 @@
+import {
+  CROSS_TAB_TAB_ID_STORAGE_KEY,
+  getThreadRunMarkerStorageKey,
+  THREAD_SYNC_CHANNEL_NAME,
+  THREAD_SYNC_EVENT_STORAGE_KEY,
+} from "../cross-tab-protocol.ts";
+
 export type ThreadSyncReason =
   | "deleted"
   | "run-started"
@@ -26,11 +33,6 @@ export interface ThreadRunMarker {
   threadId: string;
   updatedAt: number;
 }
-
-const CROSS_TAB_CHANNEL_NAME = "deerflow.thread-sync";
-const CROSS_TAB_STORAGE_KEY = "deerflow.thread-sync.event";
-const CROSS_TAB_TAB_ID_KEY = "deerflow.thread-sync.tab-id";
-const THREAD_RUN_MARKER_PREFIX = "deerflow.thread-sync.run.";
 
 export const THREAD_RUN_HEARTBEAT_INTERVAL_MS = 1_000;
 export const THREAD_RUN_HEARTBEAT_STALE_AFTER_MS = 15_000;
@@ -75,7 +77,7 @@ function getBroadcastChannel() {
   }
 
   if (broadcastChannel === undefined) {
-    broadcastChannel = new BroadcastChannel(CROSS_TAB_CHANNEL_NAME);
+    broadcastChannel = new BroadcastChannel(THREAD_SYNC_CHANNEL_NAME);
   }
 
   return broadcastChannel;
@@ -86,18 +88,14 @@ export function getCrossTabTabId() {
     return "server";
   }
 
-  const existingId = window.sessionStorage.getItem(CROSS_TAB_TAB_ID_KEY);
+  const existingId = window.sessionStorage.getItem(CROSS_TAB_TAB_ID_STORAGE_KEY);
   if (existingId) {
     return existingId;
   }
 
   const nextId = window.crypto.randomUUID();
-  window.sessionStorage.setItem(CROSS_TAB_TAB_ID_KEY, nextId);
+  window.sessionStorage.setItem(CROSS_TAB_TAB_ID_STORAGE_KEY, nextId);
   return nextId;
-}
-
-export function getThreadRunMarkerStorageKey(threadId: string) {
-  return `${THREAD_RUN_MARKER_PREFIX}${threadId}`;
 }
 
 export function createThreadRunMarker({
@@ -174,6 +172,43 @@ export function clearThreadRunMarker(threadId: string) {
   window.localStorage.removeItem(getThreadRunMarkerStorageKey(threadId));
 }
 
+export function clearOwnedThreadRunMarker({
+  storage,
+  tabId,
+  threadId,
+}: {
+  storage: Pick<Storage, "getItem" | "removeItem">;
+  tabId: string;
+  threadId: string;
+}) {
+  const storageKey = getThreadRunMarkerStorageKey(threadId);
+  const raw = storage.getItem(storageKey);
+  if (!raw) {
+    return;
+  }
+
+  try {
+    const marker = JSON.parse(raw) as ThreadRunMarker;
+    if (marker.originTabId === tabId) {
+      storage.removeItem(storageKey);
+    }
+  } catch {
+    storage.removeItem(storageKey);
+  }
+}
+
+export function clearCurrentTabThreadRunMarker(threadId: string) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  clearOwnedThreadRunMarker({
+    storage: window.localStorage,
+    tabId: getCrossTabTabId(),
+    threadId,
+  });
+}
+
 export function isRemoteThreadRunActive({
   currentTabId,
   marker,
@@ -213,7 +248,10 @@ export function publishThreadSyncEvent(
     channel.postMessage(payload);
   }
 
-  window.localStorage.setItem(CROSS_TAB_STORAGE_KEY, JSON.stringify(payload));
+  window.localStorage.setItem(
+    THREAD_SYNC_EVENT_STORAGE_KEY,
+    JSON.stringify(payload),
+  );
 }
 
 export function subscribeToThreadSyncEvents(
@@ -262,7 +300,7 @@ export function subscribeToThreadSyncEvents(
   }
 
   const handleStorage = (event: StorageEvent) => {
-    if (event.key !== CROSS_TAB_STORAGE_KEY || !event.newValue) {
+    if (event.key !== THREAD_SYNC_EVENT_STORAGE_KEY || !event.newValue) {
       return;
     }
 

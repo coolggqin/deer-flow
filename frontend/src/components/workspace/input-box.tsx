@@ -101,6 +101,7 @@ function getResolvedMode(
 export function InputBox({
   className,
   disabled,
+  disabledHint,
   autoFocus,
   status = "ready",
   context,
@@ -116,6 +117,7 @@ export function InputBox({
   assistantId?: string | null;
   status?: ChatStatus;
   disabled?: boolean;
+  disabledHint?: React.ReactNode;
   context: Omit<
     AgentThreadContext,
     "thread_id" | "is_plan_mode" | "thinking_enabled" | "subagent_enabled"
@@ -754,6 +756,7 @@ export function InputBox({
             <PromptInputSubmit
               className="rounded-full"
               disabled={disabled}
+              key={`submit-${disabled ? "disabled" : "enabled"}-${status}`}
               variant="outline"
               status={status}
             />
@@ -803,6 +806,17 @@ export function InputBox({
             </div>
           </div>
         )}
+
+      {disabledHint && (
+        <div
+          aria-live="polite"
+          className="text-muted-foreground mt-3 text-center text-xs"
+          data-slot="input-box-disabled-hint"
+          role="status"
+        >
+          {disabledHint}
+        </div>
+      )}
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent>

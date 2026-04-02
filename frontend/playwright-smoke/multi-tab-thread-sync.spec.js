@@ -1,21 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-async function ensureThread(request, threadId, title) {
-  await request.post("http://127.0.0.1:2026/api/threads", {
-    data: {
-      thread_id: threadId,
-      metadata: { source: "codex-multi-tab-smoke" },
-    },
-  });
-
-  await request.post(`http://127.0.0.1:2026/api/threads/${threadId}/state`, {
-    data: {
-      values: {
-        title,
-      },
-    },
-  });
-}
+import {
+  dispatchRemoteRunFinished,
+  dispatchRemoteRunStarted,
+  ensureThread,
+  getChatControls,
+} from "./multi-tab-helpers.js";
 
 test("same-thread pages disable input during remote run and recover after finish", async ({
   browser,
@@ -39,11 +29,9 @@ test("same-thread pages disable input during remote run and recover after finish
     timeout: 120000,
   });
 
-  const textareaB = pageB.locator("textarea[name='message']:visible").first();
-  const formB = pageB.locator("form").filter({ has: textareaB }).first();
-  const submitB = formB.locator("button[type='submit']:visible").last();
+  const { disabledHint: disabledHintB, submit: submitB, textarea: textareaB } =
+    await getChatControls(pageB);
 
-  await expect(textareaB).toBeVisible({ timeout: 30000 });
   await expect(textareaB).toBeEnabled();
   await expect(submitB).toBeEnabled();
   await expect
@@ -54,48 +42,19 @@ test("same-thread pages disable input during remote run and recover after finish
     )
     .toBeTruthy();
 
-  await pageA.evaluate(({ threadId }) => {
-    const timestamp = Date.now();
-    window.localStorage.setItem(
-      `deerflow.thread-sync.run.${threadId}`,
-      JSON.stringify({
-        originTabId: "playwright-remote-tab",
-        threadId,
-        updatedAt: timestamp,
-      }),
-    );
-    window.localStorage.setItem(
-      "deerflow.thread-sync.event",
-      JSON.stringify({
-        kind: "thread-sync",
-        originTabId: "playwright-remote-tab",
-        reason: "run-started",
-        threadId,
-        timestamp,
-      }),
-    );
-  }, { threadId });
+  await dispatchRemoteRunStarted(pageA, threadId);
 
   await expect(textareaB).toBeDisabled();
   await expect(submitB).toBeDisabled();
+  await expect(disabledHintB).toContainText(
+    "currently running in another tab",
+  );
 
-  await pageA.evaluate(({ threadId }) => {
-    const timestamp = Date.now();
-    window.localStorage.removeItem(`deerflow.thread-sync.run.${threadId}`);
-    window.localStorage.setItem(
-      "deerflow.thread-sync.event",
-      JSON.stringify({
-        kind: "thread-sync",
-        originTabId: "playwright-remote-tab",
-        reason: "run-finished",
-        threadId,
-        timestamp,
-      }),
-    );
-  }, { threadId });
+  await dispatchRemoteRunFinished(pageA, threadId);
 
   await expect(textareaB).toBeEnabled({ timeout: 30000 });
   await expect(submitB).toBeEnabled();
+  await expect(disabledHintB).toHaveCount(0);
 
   await context.close();
 });

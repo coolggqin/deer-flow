@@ -6,6 +6,10 @@ import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+from fastapi import FastAPI, HTTPException
+from starlette.requests import Request
+
 from deerflow.config.compound_config import CompoundConfig
 
 
@@ -193,3 +197,46 @@ def test_build_run_config_preserves_explicit_compound_metadata_over_auto_derivat
     assert metadata["compound_labels"] == ["compound:standard"]
     assert metadata["compound_diff_size"] == 12
     assert "compound_auto_mode" not in metadata
+
+
+@pytest.mark.anyio
+async def test_start_run_conflict_returns_structured_thread_busy_error():
+    from app.gateway.services import start_run
+    from deerflow.runtime import ConflictError
+
+    class _RunManager:
+        async def create_or_reject(self, *_args, **_kwargs):
+            raise ConflictError("Thread thread-1 already has an active run")
+
+    app = FastAPI()
+    app.state.run_manager = _RunManager()
+    app.state.stream_bridge = object()
+    app.state.checkpointer = object()
+    app.state.store = None
+    request = Request(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/threads/thread-1/runs",
+            "headers": [],
+            "app": app,
+        }
+    )
+
+    body = SimpleNamespace(
+        on_disconnect="cancel",
+        assistant_id="lead_agent",
+        metadata=None,
+        input=None,
+        config=None,
+        multitask_strategy="reject",
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        await start_run(body, "thread-1", request)
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.detail == {
+        "code": "thread_active_run",
+        "message": "Thread thread-1 already has an active run",
+    }

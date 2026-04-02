@@ -34,14 +34,15 @@ export default function ChatPage() {
   const { threadId, isNewThread, setIsNewThread, isMock } = useThreadChat();
   useSpecificChatMode();
   const [isStreaming, setIsStreaming] = useState(false);
-  const { remoteStreaming, sessionKey } = useThreadSessionSync({
+  const { isReady: isSessionSyncReady, remoteStreaming, sessionKey } =
+    useThreadSessionSync({
     enabled: !isNewThread,
     isStreaming,
     onDeleted: () => {
       window.location.assign("/workspace/chats/new");
     },
     threadId,
-  });
+    });
 
   return (
     <ChatThreadSession
@@ -50,6 +51,7 @@ export default function ChatPage() {
       isNewThread={isNewThread}
       onStreamingChange={setIsStreaming}
       remoteStreaming={remoteStreaming}
+      sessionSyncReady={isSessionSyncReady}
       setIsNewThread={setIsNewThread}
       setSettings={setSettings}
       settings={settings}
@@ -64,6 +66,7 @@ function ChatThreadSession({
   isNewThread,
   onStreamingChange,
   remoteStreaming,
+  sessionSyncReady,
   setIsNewThread,
   setSettings,
   settings,
@@ -74,6 +77,7 @@ function ChatThreadSession({
   isNewThread: boolean;
   onStreamingChange: (value: boolean) => void;
   remoteStreaming: boolean;
+  sessionSyncReady: boolean;
   setIsNewThread: (value: boolean) => void;
   setSettings: ReturnType<typeof useLocalSettings>[1];
   settings: ReturnType<typeof useLocalSettings>[0];
@@ -209,7 +213,15 @@ function ChatThreadSession({
                   disabled={
                     env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true" ||
                     isUploading ||
+                    remoteStreaming ||
+                    !sessionSyncReady
+                  }
+                  disabledHint={
                     remoteStreaming
+                      ? t.inputBox.remoteThreadRunning
+                      : !sessionSyncReady
+                        ? t.inputBox.syncingThreadStatus
+                        : undefined
                   }
                   onContextChange={(context) => setSettings("context", context)}
                   onSubmit={handleSubmit}

@@ -73,6 +73,9 @@ export const zhCN: Translations = {
   // Input Box
   inputBox: {
     placeholder: "今天我能为你做些什么？",
+    remoteThreadRunning:
+      "这个会话正在另一个标签页中运行。请等待它完成，或切换到那个标签页继续。",
+    syncingThreadStatus: "正在检查这个会话是否已在另一个标签页中运行...",
     createSkillPrompt:
       "我们一起用 skill-creator 技能来创建一个技能吧。先问问我希望这个技能能做什么。",
     addAttachments: "添加附件",

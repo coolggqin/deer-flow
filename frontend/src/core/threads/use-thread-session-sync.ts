@@ -1,17 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+import {
+  getThreadRunMarkerStorageKey,
+} from "../cross-tab-protocol.ts";
 
 import {
   deriveRemoteThreadStreaming,
   getCrossTabTabId,
   getThreadSessionSyncAction,
-  getThreadRunMarkerStorageKey,
   isRemoteThreadRunActive,
   readThreadRunMarker,
   THREAD_RUN_HEARTBEAT_INTERVAL_MS,
   subscribeToThreadSyncEvents,
 } from "./cross-tab-events";
+import {
+  createInitialThreadSessionSyncState,
+  deriveThreadSessionSyncEventState,
+  shouldFlushPendingRefresh,
+} from "./thread-session-sync-state.ts";
 
 export function useThreadSessionSync({
   enabled,
@@ -24,61 +38,84 @@ export function useThreadSessionSync({
   onDeleted?: () => void;
   threadId: string;
 }) {
-  const [sessionKey, setSessionKey] = useState(0);
-  const [remoteStreaming, setRemoteStreaming] = useState(false);
-  const pendingRefreshRef = useRef(false);
+  const [state, setState] = useState(() =>
+    createInitialThreadSessionSyncState({
+      enabled,
+      remoteStreaming:
+        enabled && typeof window !== "undefined"
+          ? isRemoteThreadRunActive({
+              currentTabId: getCrossTabTabId(),
+              marker: readThreadRunMarker(threadId),
+            })
+          : false,
+    }),
+  );
   const onDeletedRef = useRef(onDeleted);
   const currentTabIdRef = useRef<string | null>(null);
+  const stateRef = useRef(state);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     onDeletedRef.current = onDeleted;
   }, [onDeleted]);
 
-  useEffect(() => {
-    if (!enabled) {
-      currentTabIdRef.current = null;
-      return;
-    }
-
-    currentTabIdRef.current = getCrossTabTabId();
-    setRemoteStreaming(
-      isRemoteThreadRunActive({
-        currentTabId: currentTabIdRef.current,
-        marker: readThreadRunMarker(threadId),
-      }),
-    );
-  }, [enabled, threadId]);
+  const syncRemoteStreaming = useCallback(() => {
+    const currentTabId = currentTabIdRef.current ?? getCrossTabTabId();
+    currentTabIdRef.current = currentTabId;
+    const remoteStreaming = isRemoteThreadRunActive({
+      currentTabId,
+      marker: readThreadRunMarker(threadId),
+    });
+    setState((current) => {
+      const next =
+        current.remoteStreaming === remoteStreaming
+          ? current
+          : { ...current, remoteStreaming };
+      stateRef.current = next;
+      return next;
+    });
+  }, [threadId]);
 
   const flushPendingRefresh = useCallback(() => {
     if (
-      !enabled ||
-      isStreaming ||
       typeof document === "undefined" ||
-      document.visibilityState !== "visible" ||
-      !pendingRefreshRef.current
+      !shouldFlushPendingRefresh({
+        enabled,
+        isStreaming,
+        pendingRefresh: stateRef.current.pendingRefresh,
+        visibilityState: document.visibilityState,
+      })
     ) {
       return;
     }
 
-    pendingRefreshRef.current = false;
-    setSessionKey((value) => value + 1);
+    setState((current) => ({
+      ...current,
+      pendingRefresh: false,
+      sessionKey: current.sessionKey + 1,
+    }));
   }, [enabled, isStreaming]);
 
   useEffect(() => {
     if (!enabled) {
-      pendingRefreshRef.current = false;
-      setRemoteStreaming(false);
+      setState((current) => ({
+        ...current,
+        isReady: true,
+        pendingRefresh: false,
+        remoteStreaming: false,
+      }));
       return;
     }
 
     return subscribeToThreadSyncEvents((event) => {
-      setRemoteStreaming((current) =>
-        deriveRemoteThreadStreaming({
-          currentThreadId: threadId,
-          event,
-          remoteStreaming: current,
-        }),
-      );
+      const remoteStreaming = deriveRemoteThreadStreaming({
+        currentThreadId: threadId,
+        event,
+        remoteStreaming: stateRef.current.remoteStreaming,
+      });
 
       const action = getThreadSessionSyncAction({
         currentThreadId: threadId,
@@ -92,34 +129,32 @@ export function useThreadSessionSync({
         return;
       }
 
-      if (action === "refresh") {
-        setSessionKey((value) => value + 1);
-        return;
-      }
-
-      if (action === "pending") {
-        pendingRefreshRef.current = true;
-      }
+      setState((current) =>
+        deriveThreadSessionSyncEventState({
+          action,
+          state: current,
+          remoteStreaming,
+        }),
+      );
     });
   }, [enabled, isStreaming, threadId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled) {
+      setState((current) => ({ ...current, isReady: true }));
       return;
     }
+
+    currentTabIdRef.current = getCrossTabTabId();
+    syncRemoteStreaming();
+    setState((current) => ({ ...current, isReady: true }));
 
     const handleMarkerStorage = (event: StorageEvent) => {
       if (event.key !== getThreadRunMarkerStorageKey(threadId)) {
         return;
       }
 
-      const currentTabId = currentTabIdRef.current ?? getCrossTabTabId();
-      setRemoteStreaming(
-        isRemoteThreadRunActive({
-          currentTabId,
-          marker: readThreadRunMarker(threadId),
-        }),
-      );
+      syncRemoteStreaming();
     };
 
     window.addEventListener("storage", handleMarkerStorage);
@@ -136,7 +171,7 @@ export function useThreadSessionSync({
       window.removeEventListener("focus", handleVisibility);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [enabled, flushPendingRefresh, threadId]);
+  }, [enabled, flushPendingRefresh, syncRemoteStreaming, threadId]);
 
   useEffect(() => {
     flushPendingRefresh();
@@ -148,19 +183,17 @@ export function useThreadSessionSync({
     }
 
     const interval = window.setInterval(() => {
-      const currentTabId = currentTabIdRef.current ?? getCrossTabTabId();
-      setRemoteStreaming(
-        isRemoteThreadRunActive({
-          currentTabId,
-          marker: readThreadRunMarker(threadId),
-        }),
-      );
+      syncRemoteStreaming();
     }, THREAD_RUN_HEARTBEAT_INTERVAL_MS);
 
     return () => {
       window.clearInterval(interval);
     };
-  }, [enabled, threadId]);
+  }, [enabled, syncRemoteStreaming]);
 
-  return { remoteStreaming, sessionKey };
+  return {
+    isReady: state.isReady,
+    remoteStreaming: state.remoteStreaming,
+    sessionKey: state.sessionKey,
+  };
 }

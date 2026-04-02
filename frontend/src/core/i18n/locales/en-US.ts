@@ -73,6 +73,10 @@ export const enUS: Translations = {
   // Input Box
   inputBox: {
     placeholder: "How can I assist you today?",
+    remoteThreadRunning:
+      "This thread is currently running in another tab. Wait for it to finish or continue there.",
+    syncingThreadStatus:
+      "Checking whether this thread is already running in another tab...",
     createSkillPrompt:
       "We're going to build a new skill step by step with `skill-creator`. To start, what do you want this skill to do?",
     addAttachments: "Add attachments",
