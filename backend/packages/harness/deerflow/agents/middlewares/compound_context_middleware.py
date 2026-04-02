@@ -19,6 +19,7 @@ class CompoundContextMiddlewareState(AgentState):
     """Compatible with the ThreadState schema."""
 
     compound_mode: NotRequired[str | None]
+    compound_auto_reason: NotRequired[str | None]
     project_knowledge_refs: NotRequired[list[str] | None]
     compound_recommended_checks: NotRequired[list[str] | None]
     compound_governance_artifacts: NotRequired[list[str] | None]
@@ -125,6 +126,7 @@ class CompoundContextMiddleware(AgentMiddleware[CompoundContextMiddlewareState])
             ):
                 return {
                     "compound_mode": None,
+                    "compound_auto_reason": None,
                     "project_knowledge_refs": [],
                     "compound_recommended_checks": [],
                     "compound_governance_artifacts": [],
@@ -149,6 +151,7 @@ class CompoundContextMiddleware(AgentMiddleware[CompoundContextMiddlewareState])
 
         return {
             "compound_mode": decision.mode,
+            "compound_auto_reason": metadata.get("compound_auto_reason"),
             "project_knowledge_refs": knowledge_refs,
             "compound_recommended_checks": checks,
         }

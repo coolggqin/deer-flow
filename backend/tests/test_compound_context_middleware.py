@@ -42,6 +42,7 @@ class CompoundContextMiddlewareTests(unittest.TestCase):
             "compound_labels": ["compound:deep"],
             "compound_diff_size": 320,
             "compound_base_ref": "origin/main",
+            "compound_auto_reason": "matched rule deep-label",
         }
         matches = [RetrievalMatch(item=_knowledge_item("routing-rules"), score=99.0)]
 
@@ -52,6 +53,7 @@ class CompoundContextMiddlewareTests(unittest.TestCase):
 
         self.assertEqual(result, {
             "compound_mode": "deep",
+            "compound_auto_reason": "matched rule deep-label",
             "project_knowledge_refs": ["routing-rules"],
             "compound_recommended_checks": [
                 "entrix run --changed-only --base origin/main --output -",
@@ -116,6 +118,7 @@ class CompoundContextMiddlewareTests(unittest.TestCase):
             result,
             {
                 "compound_mode": None,
+                "compound_auto_reason": None,
                 "project_knowledge_refs": [],
                 "compound_recommended_checks": [],
                 "compound_governance_artifacts": [],

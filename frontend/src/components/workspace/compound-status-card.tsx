@@ -172,6 +172,7 @@ export function CompoundStatusCard({
     ...state,
   } as AgentThreadState;
   const mode = effectiveState.compound_mode;
+  const autoReason = effectiveState.compound_auto_reason;
   const knowledgeRefs = effectiveState.project_knowledge_refs ?? [];
   const recommendedChecks = effectiveState.compound_recommended_checks ?? [];
   const governanceArtifacts = effectiveState.compound_governance_artifacts ?? [];
@@ -200,6 +201,9 @@ export function CompoundStatusCard({
         <CardDescription>
           {t.workspace.compoundStatusDescription}
         </CardDescription>
+        {autoReason ? (
+          <CardDescription>{t.workspace.compoundAutoReasonLabel}: {autoReason}</CardDescription>
+        ) : null}
       </CardHeader>
       <CardContent className="space-y-4 px-4">
         <Section

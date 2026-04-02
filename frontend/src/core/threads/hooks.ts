@@ -16,6 +16,12 @@ import { useUpdateSubtask } from "../tasks/context";
 import type { UploadedFileInfo } from "../uploads";
 import { uploadFiles } from "../uploads";
 
+import {
+  clearThreadRunMarker,
+  publishThreadSyncEvent,
+  THREAD_RUN_HEARTBEAT_INTERVAL_MS,
+  writeThreadRunMarker,
+} from "./cross-tab-events";
 import { deriveThreadStreamSync } from "./stream-sync";
 import type { AgentThread, AgentThreadState } from "./types";
 
@@ -142,6 +148,12 @@ export function useThreadStream({
       );
       for (const update of updates) {
         if (update && "title" in update && update.title) {
+          if (threadIdRef.current) {
+            publishThreadSyncEvent({
+              reason: "title-updated",
+              threadId: threadIdRef.current,
+            });
+          }
           void queryClient.setQueriesData(
             {
               queryKey: ["threads", "search"],
@@ -181,14 +193,50 @@ export function useThreadStream({
       }
     },
     onError(error) {
+      if (threadIdRef.current) {
+        publishThreadSyncEvent({
+          reason: "run-finished",
+          threadId: threadIdRef.current,
+        });
+      }
       setOptimisticMessages([]);
       toast.error(getStreamErrorMessage(error));
     },
     onFinish(state) {
+      if (threadIdRef.current) {
+        publishThreadSyncEvent({
+          reason: "run-finished",
+          threadId: threadIdRef.current,
+        });
+      }
       listeners.current.onFinish?.(state.values);
       void queryClient.invalidateQueries({ queryKey: ["threads", "search"] });
     },
   });
+
+  useEffect(() => {
+    const activeThreadId = threadIdRef.current;
+    if (!thread.isLoading || !activeThreadId) {
+      if (activeThreadId) {
+        clearThreadRunMarker(activeThreadId);
+      }
+      return;
+    }
+
+    writeThreadRunMarker(activeThreadId);
+    const heartbeat = window.setInterval(() => {
+      if (threadIdRef.current) {
+        writeThreadRunMarker(threadIdRef.current);
+      }
+    }, THREAD_RUN_HEARTBEAT_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(heartbeat);
+      if (threadIdRef.current) {
+        clearThreadRunMarker(threadIdRef.current);
+      }
+    };
+  }, [onStreamThreadId, thread.isLoading]);
 
   // Optimistic messages shown before the server stream responds
   const [optimisticMessages, setOptimisticMessages] = useState<Message[]>([]);
@@ -217,6 +265,10 @@ export function useThreadStream({
         return;
       }
       sendInFlightRef.current = true;
+      publishThreadSyncEvent({
+        reason: "run-started",
+        threadId,
+      });
 
       const text = message.text.trim();
 
@@ -304,6 +356,10 @@ export function useThreadStream({
             if (files.length > 0) {
               const uploadResponse = await uploadFiles(threadId, files);
               uploadedFileInfo = uploadResponse.files;
+              publishThreadSyncEvent({
+                reason: "uploads-updated",
+                threadId,
+              });
 
               // Update optimistic human message with uploaded status + paths
               const uploadedFiles: FileInMessage[] = uploadedFileInfo.map(
@@ -396,6 +452,10 @@ export function useThreadStream({
         );
         void queryClient.invalidateQueries({ queryKey: ["threads", "search"] });
       } catch (error) {
+        publishThreadSyncEvent({
+          reason: "run-finished",
+          threadId,
+        });
         setOptimisticMessages([]);
         setIsUploading(false);
         throw error;
@@ -507,6 +567,10 @@ export function useDeleteThread() {
       }
     },
     onSuccess(_, { threadId }) {
+      publishThreadSyncEvent({
+        reason: "deleted",
+        threadId,
+      });
       queryClient.setQueriesData(
         {
           queryKey: ["threads", "search"],
@@ -542,6 +606,10 @@ export function useRenameThread() {
       });
     },
     onSuccess(_, { threadId, title }) {
+      publishThreadSyncEvent({
+        reason: "title-updated",
+        threadId,
+      });
       queryClient.setQueriesData(
         {
           queryKey: ["threads", "search"],

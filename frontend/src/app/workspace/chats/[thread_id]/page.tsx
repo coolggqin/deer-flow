@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { type PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { ArtifactTrigger } from "@/components/workspace/artifacts";
@@ -19,9 +19,11 @@ import { TodoList } from "@/components/workspace/todo-list";
 import { TokenUsageIndicator } from "@/components/workspace/token-usage-indicator";
 import { Welcome } from "@/components/workspace/welcome";
 import { useI18n } from "@/core/i18n/hooks";
+import { createNotificationDedupeKey } from "@/core/notification/dedupe";
 import { useNotification } from "@/core/notification/hooks";
 import { useLocalSettings } from "@/core/settings";
 import { useThreadStream } from "@/core/threads/hooks";
+import { useThreadSessionSync } from "@/core/threads/use-thread-session-sync";
 import { textOfMessage } from "@/core/threads/utils";
 import { env } from "@/env";
 import { cn } from "@/lib/utils";
@@ -29,12 +31,56 @@ import { cn } from "@/lib/utils";
 export default function ChatPage() {
   const { t } = useI18n();
   const [settings, setSettings] = useLocalSettings();
-
   const { threadId, isNewThread, setIsNewThread, isMock } = useThreadChat();
   useSpecificChatMode();
+  const [isStreaming, setIsStreaming] = useState(false);
+  const { remoteStreaming, sessionKey } = useThreadSessionSync({
+    enabled: !isNewThread,
+    isStreaming,
+    onDeleted: () => {
+      window.location.assign("/workspace/chats/new");
+    },
+    threadId,
+  });
 
+  return (
+    <ChatThreadSession
+      key={`${threadId}:${sessionKey}`}
+      isMock={isMock}
+      isNewThread={isNewThread}
+      onStreamingChange={setIsStreaming}
+      remoteStreaming={remoteStreaming}
+      setIsNewThread={setIsNewThread}
+      setSettings={setSettings}
+      settings={settings}
+      threadId={threadId}
+      t={t}
+    />
+  );
+}
+
+function ChatThreadSession({
+  isMock,
+  isNewThread,
+  onStreamingChange,
+  remoteStreaming,
+  setIsNewThread,
+  setSettings,
+  settings,
+  threadId,
+  t,
+}: {
+  isMock: boolean;
+  isNewThread: boolean;
+  onStreamingChange: (value: boolean) => void;
+  remoteStreaming: boolean;
+  setIsNewThread: (value: boolean) => void;
+  setSettings: ReturnType<typeof useLocalSettings>[1];
+  settings: ReturnType<typeof useLocalSettings>[0];
+  threadId: string;
+  t: ReturnType<typeof useI18n>["t"];
+}) {
   const { showNotification } = useNotification();
-
   const [thread, sendMessage, isUploading] = useThreadStream({
     threadId: isNewThread ? undefined : threadId,
     context: settings.context,
@@ -57,10 +103,23 @@ export default function ChatPage() {
                 : textContent;
           }
         }
-        showNotification(state.title, { body });
+        showNotification(state.title, {
+          body,
+          dedupeKey: createNotificationDedupeKey({
+            messageId: lastMessage?.id ?? `count-${state.messages.length}`,
+            threadId,
+          }),
+        });
       }
     },
   });
+
+  useEffect(() => {
+    onStreamingChange(thread.isLoading);
+    return () => {
+      onStreamingChange(false);
+    };
+  }, [onStreamingChange, thread.isLoading]);
 
   const handleSubmit = useCallback(
     (message: PromptInputMessage) => {
@@ -149,7 +208,8 @@ export default function ChatPage() {
                   }
                   disabled={
                     env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true" ||
-                    isUploading
+                    isUploading ||
+                    remoteStreaming
                   }
                   onContextChange={(context) => setSettings("context", context)}
                   onSubmit={handleSubmit}

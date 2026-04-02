@@ -2,12 +2,15 @@ import { useState, useEffect, useCallback, useRef } from "react";
 
 import { useLocalSettings } from "../settings";
 
+import { claimWindowNotificationLease } from "./dedupe";
+
 interface NotificationOptions {
   body?: string;
   icon?: string;
   badge?: string;
   tag?: string;
   data?: unknown;
+  dedupeKey?: string;
   requireInteraction?: boolean;
   silent?: boolean;
 }
@@ -74,7 +77,20 @@ export function useNotification(): UseNotificationReturn {
         return;
       }
 
-      const notification = new Notification(title, options);
+      if (
+        options?.dedupeKey &&
+        !claimWindowNotificationLease(options.dedupeKey)
+      ) {
+        return;
+      }
+
+      const notificationOptions = { ...(options ?? {}) };
+      delete notificationOptions.dedupeKey;
+
+      const notification = new Notification(title, {
+        ...notificationOptions,
+        tag: options?.tag ?? options?.dedupeKey,
+      });
 
       // Optional: Add event listeners
       notification.onclick = () => {

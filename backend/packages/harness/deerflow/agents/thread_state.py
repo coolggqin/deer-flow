@@ -51,6 +51,7 @@ class ThreadState(AgentState):
     title: NotRequired[str | None]
     artifacts: Annotated[list[str], merge_artifacts]
     compound_mode: NotRequired[str | None]
+    compound_auto_reason: NotRequired[str | None]
     project_knowledge_refs: NotRequired[list[str] | None]
     compound_recommended_checks: NotRequired[list[str] | None]
     compound_governance_artifacts: NotRequired[list[str] | None]

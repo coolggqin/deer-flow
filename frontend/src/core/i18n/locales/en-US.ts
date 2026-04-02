@@ -221,6 +221,7 @@ export const enUS: Translations = {
     compoundStatusTitle: "Compound Context",
     compoundStatusDescription:
       "This thread is running with compound-aware planning and governance context.",
+    compoundAutoReasonLabel: "Auto reason",
     compoundKnowledgeRefs: "Knowledge refs",
     compoundRecommendedChecks: "Recommended checks",
     compoundGovernanceReports: "Governance reports",

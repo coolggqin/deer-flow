@@ -8,6 +8,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { CommandPalette } from "@/components/workspace/command-palette";
 import { WorkspaceSidebar } from "@/components/workspace/workspace-sidebar";
 import { getLocalSettings, useLocalSettings } from "@/core/settings";
+import { CrossTabQuerySync } from "@/core/threads/cross-tab-query-sync";
 
 const queryClient = new QueryClient();
 
@@ -32,6 +33,7 @@ export default function WorkspaceLayout({
   );
   return (
     <QueryClientProvider client={queryClient}>
+      <CrossTabQuerySync />
       <SidebarProvider
         className="h-screen"
         open={open}

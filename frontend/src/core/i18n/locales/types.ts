@@ -157,6 +157,7 @@ export interface Translations {
     about: string;
     compoundStatusTitle: string;
     compoundStatusDescription: string;
+    compoundAutoReasonLabel: string;
     compoundKnowledgeRefs: string;
     compoundRecommendedChecks: string;
     compoundGovernanceReports: string;

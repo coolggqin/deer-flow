@@ -76,6 +76,7 @@ trigger_payload = {
       values: {
         title: "Compound Smoke",
         compound_mode: "deep",
+        compound_auto_reason: "matched rule deep-label",
         project_knowledge_refs: ["routing-rules", "governance-pattern"],
         compound_recommended_checks: [
           "entrix run --changed-only --base origin/main --output -",
@@ -97,7 +98,8 @@ trigger_payload = {
   await expect(page.getByText("Compound Context")).toBeVisible({
     timeout: 30000,
   });
-  await expect(page.getByText("deep")).toBeVisible();
+  await expect(page.locator('[data-slot="badge"]').filter({ hasText: "deep" }).first()).toBeVisible();
+  await expect(page.getByText("Auto reason: matched rule deep-label")).toBeVisible();
   await expect(page.getByText("routing-rules")).toBeVisible();
   await expect(
     page.getByText("entrix review-trigger --base origin/main --json"),
