@@ -224,6 +224,11 @@ export const enUS: Translations = {
     compoundKnowledgeRefs: "Knowledge refs",
     compoundRecommendedChecks: "Recommended checks",
     compoundGovernanceReports: "Governance reports",
+    compoundGovernanceLoading: "Loading report summary...",
+    compoundGovernanceFindings: "Findings",
+    compoundGovernanceBlocking: "Blocking",
+    compoundGovernanceWarnings: "Warnings",
+    compoundGovernanceError: "Error",
   },
 
   // Conversation

@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from deerflow.config.compound_config import CompoundConfig
 
 
 def test_format_sse_basic():
@@ -105,20 +109,87 @@ def test_build_run_config_with_overrides():
 def test_build_run_config_normalizes_compound_metadata():
     from app.gateway.services import build_run_config
 
-    config = build_run_config(
-        "thread-1",
-        None,
-        {
-            "compound_changed_paths": "backend/packages/harness/deerflow/compound/router.py",
-            "compound_labels": ["compound:deep", None],
-            "compound_diff_size": "320",
-            "compound_governance_enabled": "true",
-            "custom": "keep-me",
-        },
-    )
+    with patch(
+        "app.gateway.services.get_app_config",
+        return_value=SimpleNamespace(compound=CompoundConfig()),
+    ):
+        config = build_run_config(
+            "thread-1",
+            None,
+            {
+                "compound_changed_paths": "backend/packages/harness/deerflow/compound/router.py",
+                "compound_labels": ["compound:deep", None],
+                "compound_diff_size": "320",
+                "compound_governance_enabled": "true",
+                "custom": "keep-me",
+            },
+        )
 
     assert config["metadata"]["compound_changed_paths"] == ["backend/packages/harness/deerflow/compound/router.py"]
     assert config["metadata"]["compound_labels"] == ["compound:deep"]
     assert config["metadata"]["compound_diff_size"] == 320
     assert config["metadata"]["compound_governance_enabled"] is True
     assert config["metadata"]["custom"] == "keep-me"
+
+
+def test_build_run_config_derives_compound_metadata_from_deterministic_inputs():
+    from app.gateway.services import build_run_config
+
+    compound_config = CompoundConfig(
+        auto_metadata_enabled=True,
+        auto_governance_min_mode="deep",
+    )
+
+    with patch(
+        "app.gateway.services.get_app_config",
+        return_value=SimpleNamespace(compound=compound_config),
+    ):
+        config = build_run_config(
+            "thread-1",
+            None,
+            {
+                "changed_paths": "backend/packages/harness/deerflow/config/app_config.py",
+                "labels": ["architecture"],
+                "diff_size": "320",
+                "base_ref": "origin/main",
+                "repo_root": "/repo",
+            },
+        )
+
+    metadata = config["metadata"]
+    assert metadata["compound_changed_paths"] == [
+        "backend/packages/harness/deerflow/config/app_config.py"
+    ]
+    assert metadata["compound_labels"] == ["architecture"]
+    assert metadata["compound_diff_size"] == 320
+    assert metadata["compound_base_ref"] == "origin/main"
+    assert metadata["compound_repo_root"] == "/repo"
+    assert metadata["compound_auto_mode"] == "deep"
+    assert metadata["compound_governance_enabled"] is True
+
+
+def test_build_run_config_preserves_explicit_compound_metadata_over_auto_derivation():
+    from app.gateway.services import build_run_config
+
+    compound_config = CompoundConfig(auto_metadata_enabled=True)
+
+    with patch(
+        "app.gateway.services.get_app_config",
+        return_value=SimpleNamespace(compound=compound_config),
+    ):
+        config = build_run_config(
+            "thread-1",
+            None,
+            {
+                "changed_paths": ["backend/packages/harness/deerflow/config/app_config.py"],
+                "compound_changed_paths": ["explicit.py"],
+                "compound_labels": ["compound:standard"],
+                "compound_diff_size": 12,
+            },
+        )
+
+    metadata = config["metadata"]
+    assert metadata["compound_changed_paths"] == ["explicit.py"]
+    assert metadata["compound_labels"] == ["compound:standard"]
+    assert metadata["compound_diff_size"] == 12
+    assert "compound_auto_mode" not in metadata

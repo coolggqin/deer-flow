@@ -158,6 +158,19 @@ Recommended metadata keys for compound-aware runs:
 - `compound_repo_root`: repository root for Entrix execution
 - `compound_governance_enabled`: explicit opt-in for after-run Entrix execution
 
+Governance policy is configuration-driven:
+
+- adapter errors can be fail-open or fail-closed
+- specific finding categories can block the run
+- specific severities can block the run
+- all other findings default to fail-open unless configured otherwise
+
+Controlled compound metadata auto-injection is also available:
+
+- `compound.auto_metadata_enabled: true` derives `compound_*` metadata from deterministic inputs such as `changed_paths`, `labels`, `diff_size`, `base_ref`, and `repo_root`
+- explicit `compound_*` metadata always wins over auto-derived values
+- `compound.auto_governance_min_mode` controls when deterministic auto-injection is allowed to auto-enable governance
+
 ### Gateway API
 
 FastAPI application providing REST endpoints for frontend integration:

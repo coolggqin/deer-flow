@@ -201,6 +201,7 @@ Config values starting with `$` are resolved as environment variables (e.g., `$O
 - `packages/harness/deerflow/governance/entrix_adapter.py` is the thin subprocess-based Entrix CLI wrapper
 - `packages/harness/deerflow/governance/entrix_mapper.py` converts Entrix JSON results into DeerFlow-owned review/evidence artifacts
 - Keep Entrix as an external sidecar; do not import Entrix internals into the harness
+- `CompoundConfig.governance` controls the fail-open / fail-closed matrix for adapter errors, finding categories, and finding severities
 
 **Compound Runtime Context**:
 - `packages/harness/deerflow/agents/middlewares/compound_context_middleware.py` is the first live runtime wiring for compound mode
@@ -208,6 +209,8 @@ Config values starting with `$` are resolved as environment variables (e.g., `$O
 - It does not execute Entrix automatically and does not replace the existing lead-agent control flow
 - `packages/harness/deerflow/agents/middlewares/compound_governance_middleware.py` runs Entrix only when request metadata explicitly enables compound governance, and writes JSON reports under thread outputs
 - `packages/harness/deerflow/compound/runtime_metadata.py` normalizes compound-related Gateway metadata before it reaches runtime middleware
+- `CompoundConfig.auto_metadata_enabled` turns on controlled, deterministic metadata derivation from `changed_paths` / `labels` / `diff_size` / `base_ref` / `repo_root`
+- explicit `compound_*` metadata must always override auto-derived values
 
 **Extensions Configuration** (`extensions_config.json`):
 

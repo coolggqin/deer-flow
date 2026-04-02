@@ -34,7 +34,18 @@ token_usage:
 # Infrastructure-only defaults for future compound lifecycle integration.
 compound:
   enabled: false
+  auto_metadata_enabled: false
   default_mode: standard
+  auto_governance_min_mode: deep
+  governance:
+    adapter_error_action: fail_open
+    default_finding_action: fail_open
+    fail_closed_categories:
+      - security
+      - api_contract
+      - hard_architecture
+    fail_closed_severities:
+      - critical
   # routing_rules_path: /absolute/path/to/compound-routing.yaml
 
 # ============================================================================

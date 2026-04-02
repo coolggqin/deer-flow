@@ -160,6 +160,11 @@ export interface Translations {
     compoundKnowledgeRefs: string;
     compoundRecommendedChecks: string;
     compoundGovernanceReports: string;
+    compoundGovernanceLoading: string;
+    compoundGovernanceFindings: string;
+    compoundGovernanceBlocking: string;
+    compoundGovernanceWarnings: string;
+    compoundGovernanceError: string;
   };
 
   // Conversation

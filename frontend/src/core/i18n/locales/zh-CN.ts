@@ -212,6 +212,11 @@ export const zhCN: Translations = {
     compoundKnowledgeRefs: "知识引用",
     compoundRecommendedChecks: "推荐校验项",
     compoundGovernanceReports: "治理报告",
+    compoundGovernanceLoading: "正在加载报告摘要...",
+    compoundGovernanceFindings: "发现数",
+    compoundGovernanceBlocking: "阻断项",
+    compoundGovernanceWarnings: "警告项",
+    compoundGovernanceError: "错误",
   },
 
   // Conversation

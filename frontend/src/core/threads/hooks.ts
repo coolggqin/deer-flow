@@ -16,6 +16,7 @@ import { useUpdateSubtask } from "../tasks/context";
 import type { UploadedFileInfo } from "../uploads";
 import { uploadFiles } from "../uploads";
 
+import { deriveThreadStreamSync } from "./stream-sync";
 import type { AgentThread, AgentThreadState } from "./types";
 
 export type ToolEndEvent = {
@@ -84,11 +85,18 @@ export function useThreadStream({
 
   useEffect(() => {
     const normalizedThreadId = threadId ?? null;
-    if (!normalizedThreadId) {
-      // Just reset for new thread creation when threadId becomes null/undefined
+    const syncState = deriveThreadStreamSync({
+      previousThreadId: threadIdRef.current,
+      nextThreadId: normalizedThreadId,
+    });
+
+    if (syncState.resetStarted) {
       startedRef.current = false;
-      setOnStreamThreadId(normalizedThreadId);
     }
+    if (syncState.clearOptimisticMessages) {
+      setOptimisticMessages([]);
+    }
+    setOnStreamThreadId(syncState.onStreamThreadId);
     threadIdRef.current = normalizedThreadId;
   }, [threadId]);
 
