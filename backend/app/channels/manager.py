@@ -14,6 +14,7 @@ from langgraph_sdk.errors import ConflictError
 
 from app.channels.message_bus import InboundMessage, InboundMessageType, MessageBus, OutboundMessage, ResolvedAttachment
 from app.channels.store import ChannelStore
+from app.gateway.error_codes import THREAD_ACTIVE_RUN_ERROR_CODE
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,9 @@ def _is_thread_busy_error(exc: BaseException | None) -> bool:
     if exc is None:
         return False
     if isinstance(exc, ConflictError):
+        return True
+    body = getattr(exc, "body", None)
+    if isinstance(body, Mapping) and body.get("code") == THREAD_ACTIVE_RUN_ERROR_CODE:
         return True
     return "already running a task" in str(exc)
 

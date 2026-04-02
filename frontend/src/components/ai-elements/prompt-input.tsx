@@ -795,7 +795,14 @@ export const PromptInput = ({
         ref={formRef}
         {...props}
       >
-        <InputGroup>{children}</InputGroup>
+        <fieldset
+          aria-disabled={disabled}
+          className="contents min-w-0 border-0 p-0"
+          disabled={disabled}
+          inert={disabled}
+        >
+          <InputGroup>{children}</InputGroup>
+        </fieldset>
       </form>
     </>
   );

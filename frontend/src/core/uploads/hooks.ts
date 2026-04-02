@@ -5,6 +5,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
+import { publishThreadSyncEvent } from "../threads/cross-tab-events";
+
 import {
   deleteUploadedFile,
   listUploadedFiles,
@@ -22,6 +24,10 @@ export function useUploadFiles(threadId: string) {
   return useMutation<UploadResponse, Error, File[]>({
     mutationFn: (files: File[]) => uploadFiles(threadId, files),
     onSuccess: () => {
+      publishThreadSyncEvent({
+        reason: "uploads-updated",
+        threadId,
+      });
       // Invalidate the uploaded files list
       void queryClient.invalidateQueries({
         queryKey: ["uploads", "list", threadId],
@@ -50,6 +56,10 @@ export function useDeleteUploadedFile(threadId: string) {
   return useMutation({
     mutationFn: (filename: string) => deleteUploadedFile(threadId, filename),
     onSuccess: () => {
+      publishThreadSyncEvent({
+        reason: "uploads-updated",
+        threadId,
+      });
       // Invalidate the uploaded files list
       void queryClient.invalidateQueries({
         queryKey: ["uploads", "list", threadId],

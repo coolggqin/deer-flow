@@ -16,6 +16,14 @@ import { useUpdateSubtask } from "../tasks/context";
 import type { UploadedFileInfo } from "../uploads";
 import { uploadFiles } from "../uploads";
 
+import {
+  clearCurrentTabThreadRunMarker,
+  publishThreadSyncEvent,
+  THREAD_RUN_HEARTBEAT_INTERVAL_MS,
+  writeThreadRunMarker,
+} from "./cross-tab-events";
+import { getStreamErrorMessage } from "./errors";
+import { deriveThreadStreamSync } from "./stream-sync";
 import type { AgentThread, AgentThreadState } from "./types";
 
 export type ToolEndEvent = {
@@ -31,29 +39,6 @@ export type ThreadStreamOptions = {
   onFinish?: (state: AgentThreadState) => void;
   onToolEnd?: (event: ToolEndEvent) => void;
 };
-
-function getStreamErrorMessage(error: unknown): string {
-  if (typeof error === "string" && error.trim()) {
-    return error;
-  }
-  if (error instanceof Error && error.message.trim()) {
-    return error.message;
-  }
-  if (typeof error === "object" && error !== null) {
-    const message = Reflect.get(error, "message");
-    if (typeof message === "string" && message.trim()) {
-      return message;
-    }
-    const nestedError = Reflect.get(error, "error");
-    if (nestedError instanceof Error && nestedError.message.trim()) {
-      return nestedError.message;
-    }
-    if (typeof nestedError === "string" && nestedError.trim()) {
-      return nestedError;
-    }
-  }
-  return "Request failed.";
-}
 
 export function useThreadStream({
   threadId,
@@ -84,11 +69,18 @@ export function useThreadStream({
 
   useEffect(() => {
     const normalizedThreadId = threadId ?? null;
-    if (!normalizedThreadId) {
-      // Just reset for new thread creation when threadId becomes null/undefined
+    const syncState = deriveThreadStreamSync({
+      previousThreadId: threadIdRef.current,
+      nextThreadId: normalizedThreadId,
+    });
+
+    if (syncState.resetStarted) {
       startedRef.current = false;
-      setOnStreamThreadId(normalizedThreadId);
     }
+    if (syncState.clearOptimisticMessages) {
+      setOptimisticMessages([]);
+    }
+    setOnStreamThreadId(syncState.onStreamThreadId);
     threadIdRef.current = normalizedThreadId;
   }, [threadId]);
 
@@ -134,6 +126,12 @@ export function useThreadStream({
       );
       for (const update of updates) {
         if (update && "title" in update && update.title) {
+          if (threadIdRef.current) {
+            publishThreadSyncEvent({
+              reason: "title-updated",
+              threadId: threadIdRef.current,
+            });
+          }
           void queryClient.setQueriesData(
             {
               queryKey: ["threads", "search"],
@@ -173,14 +171,50 @@ export function useThreadStream({
       }
     },
     onError(error) {
+      if (threadIdRef.current) {
+        publishThreadSyncEvent({
+          reason: "run-finished",
+          threadId: threadIdRef.current,
+        });
+      }
       setOptimisticMessages([]);
       toast.error(getStreamErrorMessage(error));
     },
     onFinish(state) {
+      if (threadIdRef.current) {
+        publishThreadSyncEvent({
+          reason: "run-finished",
+          threadId: threadIdRef.current,
+        });
+      }
       listeners.current.onFinish?.(state.values);
       void queryClient.invalidateQueries({ queryKey: ["threads", "search"] });
     },
   });
+
+  useEffect(() => {
+    const activeThreadId = threadIdRef.current;
+    if (!thread.isLoading || !activeThreadId) {
+      if (activeThreadId) {
+        clearCurrentTabThreadRunMarker(activeThreadId);
+      }
+      return;
+    }
+
+    writeThreadRunMarker(activeThreadId);
+    const heartbeat = window.setInterval(() => {
+      if (threadIdRef.current) {
+        writeThreadRunMarker(threadIdRef.current);
+      }
+    }, THREAD_RUN_HEARTBEAT_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(heartbeat);
+      if (threadIdRef.current) {
+        clearCurrentTabThreadRunMarker(threadIdRef.current);
+      }
+    };
+  }, [onStreamThreadId, thread.isLoading]);
 
   // Optimistic messages shown before the server stream responds
   const [optimisticMessages, setOptimisticMessages] = useState<Message[]>([]);
@@ -209,6 +243,10 @@ export function useThreadStream({
         return;
       }
       sendInFlightRef.current = true;
+      publishThreadSyncEvent({
+        reason: "run-started",
+        threadId,
+      });
 
       const text = message.text.trim();
 
@@ -296,6 +334,10 @@ export function useThreadStream({
             if (files.length > 0) {
               const uploadResponse = await uploadFiles(threadId, files);
               uploadedFileInfo = uploadResponse.files;
+              publishThreadSyncEvent({
+                reason: "uploads-updated",
+                threadId,
+              });
 
               // Update optimistic human message with uploaded status + paths
               const uploadedFiles: FileInMessage[] = uploadedFileInfo.map(
@@ -388,6 +430,10 @@ export function useThreadStream({
         );
         void queryClient.invalidateQueries({ queryKey: ["threads", "search"] });
       } catch (error) {
+        publishThreadSyncEvent({
+          reason: "run-finished",
+          threadId,
+        });
         setOptimisticMessages([]);
         setIsUploading(false);
         throw error;
@@ -499,6 +545,10 @@ export function useDeleteThread() {
       }
     },
     onSuccess(_, { threadId }) {
+      publishThreadSyncEvent({
+        reason: "deleted",
+        threadId,
+      });
       queryClient.setQueriesData(
         {
           queryKey: ["threads", "search"],
@@ -534,6 +584,10 @@ export function useRenameThread() {
       });
     },
     onSuccess(_, { threadId, title }) {
+      publishThreadSyncEvent({
+        reason: "title-updated",
+        threadId,
+      });
       queryClient.setQueriesData(
         {
           queryKey: ["threads", "search"],

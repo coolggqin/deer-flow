@@ -17,6 +17,9 @@ from fastapi import HTTPException, Request
 from langchain_core.messages import HumanMessage
 
 from app.gateway.deps import get_checkpointer, get_run_manager, get_store, get_stream_bridge
+from app.gateway.error_codes import THREAD_ACTIVE_RUN_ERROR_CODE
+from deerflow.compound.runtime_metadata import derive_compound_metadata
+from deerflow.config.app_config import get_app_config
 from deerflow.runtime import (
     END_SENTINEL,
     HEARTBEAT_SENTINEL,
@@ -113,7 +116,8 @@ def build_run_config(thread_id: str, request_config: dict[str, Any] | None, meta
             if k != "configurable":
                 config[k] = v
     if metadata:
-        config.setdefault("metadata", {}).update(metadata)
+        compound_config = get_app_config().compound
+        config.setdefault("metadata", {}).update(derive_compound_metadata(metadata, compound_config))
     return config
 
 
@@ -221,7 +225,13 @@ async def start_run(
             multitask_strategy=body.multitask_strategy,
         )
     except ConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": THREAD_ACTIVE_RUN_ERROR_CODE,
+                "message": str(exc),
+            },
+        ) from exc
     except UnsupportedStrategyError as exc:
         raise HTTPException(status_code=501, detail=str(exc)) from exc
 

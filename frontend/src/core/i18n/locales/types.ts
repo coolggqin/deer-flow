@@ -59,6 +59,8 @@ export interface Translations {
   // Input Box
   inputBox: {
     placeholder: string;
+    remoteThreadRunning: string;
+    syncingThreadStatus: string;
     createSkillPrompt: string;
     addAttachments: string;
     mode: string;
@@ -155,6 +157,17 @@ export interface Translations {
     reportIssue: string;
     contactUs: string;
     about: string;
+    compoundStatusTitle: string;
+    compoundStatusDescription: string;
+    compoundAutoReasonLabel: string;
+    compoundKnowledgeRefs: string;
+    compoundRecommendedChecks: string;
+    compoundGovernanceReports: string;
+    compoundGovernanceLoading: string;
+    compoundGovernanceFindings: string;
+    compoundGovernanceBlocking: string;
+    compoundGovernanceWarnings: string;
+    compoundGovernanceError: string;
   };
 
   // Conversation

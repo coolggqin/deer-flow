@@ -73,6 +73,9 @@ export const zhCN: Translations = {
   // Input Box
   inputBox: {
     placeholder: "今天我能为你做些什么？",
+    remoteThreadRunning:
+      "这个会话正在另一个标签页中运行。请等待它完成，或切换到那个标签页继续。",
+    syncingThreadStatus: "正在检查这个会话是否已在另一个标签页中运行...",
     createSkillPrompt:
       "我们一起用 skill-creator 技能来创建一个技能吧。先问问我希望这个技能能做什么。",
     addAttachments: "添加附件",
@@ -207,6 +210,17 @@ export const zhCN: Translations = {
     reportIssue: "报告问题",
     contactUs: "联系我们",
     about: "关于 DeerFlow",
+    compoundStatusTitle: "Compound 上下文",
+    compoundStatusDescription: "当前线程正在使用 compound 规划与治理上下文。",
+    compoundAutoReasonLabel: "自动判定原因",
+    compoundKnowledgeRefs: "知识引用",
+    compoundRecommendedChecks: "推荐校验项",
+    compoundGovernanceReports: "治理报告",
+    compoundGovernanceLoading: "正在加载报告摘要...",
+    compoundGovernanceFindings: "发现数",
+    compoundGovernanceBlocking: "阻断项",
+    compoundGovernanceWarnings: "警告项",
+    compoundGovernanceError: "错误",
   },
 
   // Conversation

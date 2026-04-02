@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { type PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { ArtifactTrigger } from "@/components/workspace/artifacts";
@@ -18,9 +18,11 @@ import { TodoList } from "@/components/workspace/todo-list";
 import { TokenUsageIndicator } from "@/components/workspace/token-usage-indicator";
 import { Welcome } from "@/components/workspace/welcome";
 import { useI18n } from "@/core/i18n/hooks";
+import { createNotificationDedupeKey } from "@/core/notification/dedupe";
 import { useNotification } from "@/core/notification/hooks";
 import { useLocalSettings } from "@/core/settings";
 import { useThreadStream } from "@/core/threads/hooks";
+import { useThreadSessionSync } from "@/core/threads/use-thread-session-sync";
 import { textOfMessage } from "@/core/threads/utils";
 import { env } from "@/env";
 import { cn } from "@/lib/utils";
@@ -28,12 +30,60 @@ import { cn } from "@/lib/utils";
 export default function ChatPage() {
   const { t } = useI18n();
   const [settings, setSettings] = useLocalSettings();
-
   const { threadId, isNewThread, setIsNewThread, isMock } = useThreadChat();
   useSpecificChatMode();
+  const [isStreaming, setIsStreaming] = useState(false);
+  const { isReady: isSessionSyncReady, remoteStreaming, sessionKey } =
+    useThreadSessionSync({
+    enabled: !isNewThread,
+    isStreaming,
+    onDeleted: () => {
+      window.location.assign("/workspace/chats/new");
+    },
+    threadId,
+    });
 
+  return (
+    <ChatThreadSession
+      key={`${threadId}:${sessionKey}`}
+      isMock={isMock}
+      isNewThread={isNewThread}
+      onStreamingChange={setIsStreaming}
+      remoteStreaming={remoteStreaming}
+      sessionSyncReady={isSessionSyncReady}
+      setIsNewThread={setIsNewThread}
+      setSettings={setSettings}
+      settings={settings}
+      threadId={threadId}
+      t={t}
+    />
+  );
+}
+
+function ChatThreadSession({
+  isMock,
+  isNewThread,
+  onStreamingChange,
+  remoteStreaming,
+  sessionSyncReady,
+  setIsNewThread,
+  setSettings,
+  settings,
+  threadId,
+  t,
+}: {
+  isMock: boolean;
+  isNewThread: boolean;
+  onStreamingChange: (value: boolean) => void;
+  remoteStreaming: boolean;
+  sessionSyncReady: boolean;
+  setIsNewThread: (value: boolean) => void;
+  setSettings: ReturnType<typeof useLocalSettings>[1];
+  settings: ReturnType<typeof useLocalSettings>[0];
+  threadId: string;
+  t: ReturnType<typeof useI18n>["t"];
+}) {
   const { showNotification } = useNotification();
-
   const [thread, sendMessage, isUploading] = useThreadStream({
     threadId: isNewThread ? undefined : threadId,
     context: settings.context,
@@ -56,10 +106,23 @@ export default function ChatPage() {
                 : textContent;
           }
         }
-        showNotification(state.title, { body });
+        showNotification(state.title, {
+          body,
+          dedupeKey: createNotificationDedupeKey({
+            messageId: lastMessage?.id ?? `count-${state.messages.length}`,
+            threadId,
+          }),
+        });
       }
     },
   });
+
+  useEffect(() => {
+    onStreamingChange(thread.isLoading);
+    return () => {
+      onStreamingChange(false);
+    };
+  }, [onStreamingChange, thread.isLoading]);
 
   const handleSubmit = useCallback(
     (message: PromptInputMessage) => {
@@ -94,11 +157,13 @@ export default function ChatPage() {
           </header>
           <main className="flex min-h-0 max-w-full grow flex-col">
             <div className="flex size-full justify-center">
-              <MessageList
-                className={cn("size-full", !isNewThread && "pt-10")}
-                threadId={threadId}
-                thread={thread}
-              />
+              <div className="flex size-full w-full max-w-(--container-width-md) flex-col">
+                <MessageList
+                  className={cn("size-full", !isNewThread && "pt-10")}
+                  threadId={threadId}
+                  thread={thread}
+                />
+              </div>
             </div>
             <div className="absolute right-0 bottom-0 left-0 z-30 flex justify-center px-4">
               <div
@@ -139,7 +204,16 @@ export default function ChatPage() {
                   }
                   disabled={
                     env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true" ||
-                    isUploading
+                    isUploading ||
+                    remoteStreaming ||
+                    !sessionSyncReady
+                  }
+                  disabledHint={
+                    remoteStreaming
+                      ? t.inputBox.remoteThreadRunning
+                      : !sessionSyncReady
+                        ? t.inputBox.syncingThreadStatus
+                        : undefined
                   }
                   onContextChange={(context) => setSettings("context", context)}
                   onSubmit={handleSubmit}

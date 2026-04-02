@@ -73,6 +73,10 @@ export const enUS: Translations = {
   // Input Box
   inputBox: {
     placeholder: "How can I assist you today?",
+    remoteThreadRunning:
+      "This thread is currently running in another tab. Wait for it to finish or continue there.",
+    syncingThreadStatus:
+      "Checking whether this thread is already running in another tab...",
     createSkillPrompt:
       "We're going to build a new skill step by step with `skill-creator`. To start, what do you want this skill to do?",
     addAttachments: "Add attachments",
@@ -218,6 +222,18 @@ export const enUS: Translations = {
     reportIssue: "Report a issue",
     contactUs: "Contact us",
     about: "About DeerFlow",
+    compoundStatusTitle: "Compound Context",
+    compoundStatusDescription:
+      "This thread is running with compound-aware planning and governance context.",
+    compoundAutoReasonLabel: "Auto reason",
+    compoundKnowledgeRefs: "Knowledge refs",
+    compoundRecommendedChecks: "Recommended checks",
+    compoundGovernanceReports: "Governance reports",
+    compoundGovernanceLoading: "Loading report summary...",
+    compoundGovernanceFindings: "Findings",
+    compoundGovernanceBlocking: "Blocking",
+    compoundGovernanceWarnings: "Warnings",
+    compoundGovernanceError: "Error",
   },
 
   // Conversation

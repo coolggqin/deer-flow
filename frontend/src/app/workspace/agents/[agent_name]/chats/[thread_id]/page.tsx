@@ -2,7 +2,7 @@
 
 import { BotIcon, PlusSquare } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
@@ -19,9 +19,11 @@ import { TokenUsageIndicator } from "@/components/workspace/token-usage-indicato
 import { Tooltip } from "@/components/workspace/tooltip";
 import { useAgent } from "@/core/agents";
 import { useI18n } from "@/core/i18n/hooks";
+import { createNotificationDedupeKey } from "@/core/notification/dedupe";
 import { useNotification } from "@/core/notification/hooks";
 import { useLocalSettings } from "@/core/settings";
 import { useThreadStream } from "@/core/threads/hooks";
+import { useThreadSessionSync } from "@/core/threads/use-thread-session-sync";
 import { textOfMessage } from "@/core/threads/utils";
 import { env } from "@/env";
 import { cn } from "@/lib/utils";
@@ -38,18 +40,74 @@ export default function AgentChatPage() {
   const { agent } = useAgent(agent_name);
 
   const { threadId, isNewThread, setIsNewThread } = useThreadChat();
+  const [isStreaming, setIsStreaming] = useState(false);
+  const { isReady: isSessionSyncReady, remoteStreaming, sessionKey } =
+    useThreadSessionSync({
+    enabled: !isNewThread,
+    isStreaming,
+    onDeleted: () => {
+      window.location.assign(`/workspace/agents/${agent_name}/chats/new`);
+    },
+    threadId,
+    });
 
+  return (
+    <AgentChatThreadSession
+      key={`${threadId}:${sessionKey}`}
+      agent={agent}
+      agentName={agent_name}
+      isNewThread={isNewThread}
+      onStreamingChange={setIsStreaming}
+      remoteStreaming={remoteStreaming}
+      sessionSyncReady={isSessionSyncReady}
+      router={router}
+      setIsNewThread={setIsNewThread}
+      setSettings={setSettings}
+      settings={settings}
+      t={t}
+      threadId={threadId}
+    />
+  );
+}
+
+function AgentChatThreadSession({
+  agent,
+  agentName,
+  isNewThread,
+  onStreamingChange,
+  remoteStreaming,
+  sessionSyncReady,
+  router,
+  setIsNewThread,
+  setSettings,
+  settings,
+  t,
+  threadId,
+}: {
+  agent: ReturnType<typeof useAgent>["agent"];
+  agentName: string;
+  isNewThread: boolean;
+  onStreamingChange: (value: boolean) => void;
+  remoteStreaming: boolean;
+  sessionSyncReady: boolean;
+  router: ReturnType<typeof useRouter>;
+  setIsNewThread: (value: boolean) => void;
+  setSettings: ReturnType<typeof useLocalSettings>[1];
+  settings: ReturnType<typeof useLocalSettings>[0];
+  t: ReturnType<typeof useI18n>["t"];
+  threadId: string;
+}) {
   const { showNotification } = useNotification();
   const [thread, sendMessage] = useThreadStream({
     threadId: isNewThread ? undefined : threadId,
-    context: { ...settings.context, agent_name: agent_name },
+    context: { ...settings.context, agent_name: agentName },
     onStart: () => {
       setIsNewThread(false);
       // ! Important: Never use next.js router for navigation in this case, otherwise it will cause the thread to re-mount and lose all states. Use native history API instead.
       history.replaceState(
         null,
         "",
-        `/workspace/agents/${agent_name}/chats/${threadId}`,
+        `/workspace/agents/${agentName}/chats/${threadId}`,
       );
     },
     onFinish: (state) => {
@@ -65,16 +123,29 @@ export default function AgentChatPage() {
                 : textContent;
           }
         }
-        showNotification(state.title, { body });
+        showNotification(state.title, {
+          body,
+          dedupeKey: createNotificationDedupeKey({
+            messageId: lastMessage?.id ?? `count-${state.messages.length}`,
+            threadId,
+          }),
+        });
       }
     },
   });
 
+  useEffect(() => {
+    onStreamingChange(thread.isLoading);
+    return () => {
+      onStreamingChange(false);
+    };
+  }, [onStreamingChange, thread.isLoading]);
+
   const handleSubmit = useCallback(
     (message: PromptInputMessage) => {
-      void sendMessage(threadId, message, { agent_name });
+      void sendMessage(threadId, message, { agent_name: agentName });
     },
-    [sendMessage, threadId, agent_name],
+    [sendMessage, threadId, agentName],
   );
 
   const handleStop = useCallback(async () => {
@@ -97,7 +168,7 @@ export default function AgentChatPage() {
             <div className="flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1">
               <BotIcon className="text-primary h-3.5 w-3.5" />
               <span className="text-xs font-medium">
-                {agent?.name ?? agent_name}
+                {agent?.name ?? agentName}
               </span>
             </div>
 
@@ -110,7 +181,7 @@ export default function AgentChatPage() {
                   size="sm"
                   variant="secondary"
                   onClick={() => {
-                    router.push(`/workspace/agents/${agent_name}/chats/new`);
+                    router.push(`/workspace/agents/${agentName}/chats/new`);
                   }}
                 >
                   <PlusSquare /> {t.agents.newChat}
@@ -168,10 +239,21 @@ export default function AgentChatPage() {
                   context={settings.context}
                   extraHeader={
                     isNewThread && (
-                      <AgentWelcome agent={agent} agentName={agent_name} />
+                      <AgentWelcome agent={agent} agentName={agentName} />
                     )
                   }
-                  disabled={env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true"}
+                  disabled={
+                    env.NEXT_PUBLIC_STATIC_WEBSITE_ONLY === "true" ||
+                    remoteStreaming ||
+                    !sessionSyncReady
+                  }
+                  disabledHint={
+                    remoteStreaming
+                      ? t.inputBox.remoteThreadRunning
+                      : !sessionSyncReady
+                        ? t.inputBox.syncingThreadStatus
+                        : undefined
+                  }
                   onContextChange={(context) => setSettings("context", context)}
                   onSubmit={handleSubmit}
                   onStop={handleStop}

@@ -81,6 +81,21 @@ src/
 - `src/app/workspace/chats/[thread_id]/page.tsx` owns composer busy-state wiring.
 - `src/core/threads/hooks.ts` owns pre-submit upload state and thread submission.
 - `src/hooks/usePoseStream.ts` is a passive store selector; global WebSocket lifecycle stays in `App.tsx`.
+- `src/core/cross-tab-protocol.ts`, `src/core/threads/cross-tab-events.ts`, and `src/core/threads/use-thread-session-sync.ts` own multi-tab coordination semantics.
+
+### Multi-Tab Coordination
+
+Frontend multi-tab coordination is documented in:
+
+- `docs/FRONTEND_MULTI_TAB_COORDINATION.md`
+
+When changing thread locking, notification dedupe, or reopen behavior:
+
+1. Update protocol constants in one place.
+2. Preserve same-thread locking and different-thread isolation.
+3. Preserve the backend `thread_active_run` error-code contract consumed by the frontend.
+4. Re-run the Playwright multi-tab smoke suite.
+5. Keep the backend error-code source of truth aligned with the frontend mapper and docs.
 
 ## Resources
 
