@@ -132,6 +132,11 @@ src/
 - Turbopack enabled by default in development for faster builds
 - Environment validation can be skipped with `SKIP_ENV_VALIDATION=1` (useful for Docker)
 - Backend API URLs are optional; nginx proxy is used by default in development
+- Chat threads can now surface compound runtime state when the backend exposes it in thread values:
+  - `compound_mode`
+  - `project_knowledge_refs`
+  - `compound_recommended_checks`
+  - `compound_governance_artifacts`
 
 ## License
 

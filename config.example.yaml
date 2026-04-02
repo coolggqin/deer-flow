@@ -12,7 +12,7 @@
 # ============================================================================
 # Bump this number when the config schema changes.
 # Run `make config-upgrade` to merge new fields into your local config.yaml.
-config_version: 4
+config_version: 5
 
 # ============================================================================
 # Logging
@@ -27,6 +27,15 @@ log_level: info
 # Logs at info level via TokenUsageMiddleware
 token_usage:
   enabled: false
+
+# ============================================================================
+# Compound Orchestration Defaults
+# ============================================================================
+# Infrastructure-only defaults for future compound lifecycle integration.
+compound:
+  enabled: false
+  default_mode: standard
+  # routing_rules_path: /absolute/path/to/compound-routing.yaml
 
 # ============================================================================
 # Models Configuration

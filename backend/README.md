@@ -109,6 +109,55 @@ LLM-powered persistent context retention across conversations:
 | **MCP** | Any Model Context Protocol server (stdio, SSE, HTTP transports) |
 | **Skills** | Domain-specific workflows injected via system prompt |
 
+### Compound Scaffolding
+
+The harness now includes infrastructure-only compound orchestration scaffolding under `packages/harness/deerflow/compound/`:
+
+- `router.py` classifies work into `lite`, `standard`, or `deep` using labels, changed paths, and diff size
+- `routing.yaml` carries the default deterministic routing rules
+- `lifecycle.py` provides a simple reviewer → verifier → promoter state machine for future integration
+
+This is not wired into the live lead-agent runtime yet; it exists so later tasks can integrate compound mode without reworking the core contracts.
+
+### Project Knowledge Store
+
+The harness now also includes a separate project knowledge slice under `packages/harness/deerflow/knowledge/`:
+
+- promoted project knowledge is stored as Markdown plus YAML frontmatter under `.deer-flow/project-knowledge/`
+- project knowledge is distinct from the existing user/agent memory JSON store
+- promotion is evidence-backed and confidence-gated
+- retrieval is metadata-first and file/path aware; it does not use embeddings yet
+
+### Governance Sidecar
+
+The harness now includes a thin Entrix governance adapter under `packages/harness/deerflow/governance/`:
+
+- `entrix_adapter.py` runs the Entrix CLI and decodes JSON output
+- `entrix_mapper.py` normalizes Entrix findings into DeerFlow-owned `ReviewArtifact` and `EvidenceArtifact`
+
+This remains infrastructure-only. It is not wired into the live lead-agent runtime yet.
+
+### Compound Runtime Context
+
+When `compound.enabled` is set in `config.yaml`, DeerFlow now adds a lightweight compound middleware that:
+
+- computes `compound_mode` from request metadata such as labels, changed paths, and diff size
+- retrieves relevant project knowledge references from `.deer-flow/project-knowledge/`
+- injects a compact reminder with recommended Entrix checks before model calls
+
+This is intentionally narrow runtime wiring. It does not yet execute Entrix automatically or persist compound promotion during live runs.
+
+If request metadata also sets `compound_governance_enabled: true`, DeerFlow runs a controlled Entrix governance pass after the agent completes and writes machine-readable reports under the thread outputs `governance/` directory.
+
+Recommended metadata keys for compound-aware runs:
+
+- `compound_changed_paths`: changed file paths
+- `compound_labels`: task/risk labels such as `compound:deep`
+- `compound_diff_size`: integer-sized diff estimate
+- `compound_base_ref`: base ref used for Entrix comparison
+- `compound_repo_root`: repository root for Entrix execution
+- `compound_governance_enabled`: explicit opt-in for after-run Entrix execution
+
 ### Gateway API
 
 FastAPI application providing REST endpoints for frontend integration:

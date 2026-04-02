@@ -207,6 +207,11 @@ export const zhCN: Translations = {
     reportIssue: "报告问题",
     contactUs: "联系我们",
     about: "关于 DeerFlow",
+    compoundStatusTitle: "Compound 上下文",
+    compoundStatusDescription: "当前线程正在使用 compound 规划与治理上下文。",
+    compoundKnowledgeRefs: "知识引用",
+    compoundRecommendedChecks: "推荐校验项",
+    compoundGovernanceReports: "治理报告",
   },
 
   // Conversation

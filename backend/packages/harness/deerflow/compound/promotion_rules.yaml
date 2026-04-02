@@ -1,0 +1,13 @@
+require_evidence: true
+minimum_confidence: high
+reject_kinds:
+  - chat_summary
+  - user_preference
+  - personal_context
+  - prompt_style
+promotable_kinds:
+  - architecture_decision
+  - governance_pattern
+  - integration
+  - workflow
+  - review_rule

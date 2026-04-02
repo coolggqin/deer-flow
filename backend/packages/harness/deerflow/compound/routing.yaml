@@ -1,0 +1,32 @@
+default_mode: standard
+diff_thresholds:
+  lite_max: 80
+  standard_max: 400
+rules:
+  - name: lite-label
+    mode: lite
+    labels_any:
+      - compound:lite
+      - routing:lite
+  - name: standard-label
+    mode: standard
+    labels_any:
+      - compound:standard
+      - routing:standard
+  - name: deep-label
+    mode: deep
+    labels_any:
+      - compound:deep
+      - routing:deep
+  - name: deep-core-paths
+    mode: deep
+    path_prefixes_any:
+      - backend/packages/harness/deerflow/agents/lead_agent/
+      - backend/packages/harness/deerflow/agents/factory.py
+      - backend/packages/harness/deerflow/config/
+  - name: standard-harness-paths
+    mode: standard
+    path_prefixes_any:
+      - backend/packages/harness/deerflow/
+      - backend/tests/
+    min_diff_size: 81

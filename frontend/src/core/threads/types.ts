@@ -7,6 +7,10 @@ export interface AgentThreadState extends Record<string, unknown> {
   messages: Message[];
   artifacts: string[];
   todos?: Todo[];
+  compound_mode?: string;
+  project_knowledge_refs?: string[];
+  compound_recommended_checks?: string[];
+  compound_governance_artifacts?: string[];
 }
 
 export interface AgentThread extends Thread<AgentThreadState> {}

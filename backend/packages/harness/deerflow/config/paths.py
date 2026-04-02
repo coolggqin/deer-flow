@@ -84,6 +84,11 @@ class Paths:
         """Root directory for all custom agents: `{base_dir}/agents/`."""
         return self.base_dir / "agents"
 
+    @property
+    def project_knowledge_dir(self) -> Path:
+        """Root directory for promoted project knowledge: `{base_dir}/project-knowledge/`."""
+        return self.base_dir / "project-knowledge"
+
     def agent_dir(self, name: str) -> Path:
         """Directory for a specific agent: `{base_dir}/agents/{name}/`."""
         return self.agents_dir / name.lower()

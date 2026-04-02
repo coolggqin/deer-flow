@@ -9,6 +9,7 @@ import {
   useSpecificChatMode,
   useThreadChat,
 } from "@/components/workspace/chats";
+import { CompoundStatusCard } from "@/components/workspace/compound-status-card";
 import { ExportTrigger } from "@/components/workspace/export-trigger";
 import { InputBox } from "@/components/workspace/input-box";
 import { MessageList } from "@/components/workspace/messages";
@@ -94,11 +95,20 @@ export default function ChatPage() {
           </header>
           <main className="flex min-h-0 max-w-full grow flex-col">
             <div className="flex size-full justify-center">
-              <MessageList
-                className={cn("size-full", !isNewThread && "pt-10")}
-                threadId={threadId}
-                thread={thread}
-              />
+              <div className="flex size-full w-full max-w-(--container-width-md) flex-col">
+                {!isNewThread && (
+                  <CompoundStatusCard
+                    className="mx-4 mt-14 mb-2"
+                    state={thread.values}
+                    threadId={threadId}
+                  />
+                )}
+                <MessageList
+                  className={cn("size-full", !isNewThread && "pt-10")}
+                  threadId={threadId}
+                  thread={thread}
+                />
+              </div>
             </div>
             <div className="absolute right-0 bottom-0 left-0 z-30 flex justify-center px-4">
               <div

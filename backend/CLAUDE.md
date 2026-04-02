@@ -184,6 +184,31 @@ Configuration priority:
 Config values starting with `$` are resolved as environment variables (e.g., `$OPENAI_API_KEY`).
 `ModelConfig` also declares `use_responses_api` and `output_version` so OpenAI `/v1/responses` can be enabled explicitly while still using `langchain_openai:ChatOpenAI`.
 
+**Compound Scaffolding**:
+- `packages/harness/deerflow/compound/router.py` provides deterministic `lite` / `standard` / `deep` routing from labels, changed paths, and diff size
+- `packages/harness/deerflow/compound/routing.yaml` is the default routing ruleset
+- `packages/harness/deerflow/compound/lifecycle.py` provides a reviewer → verifier → promoter sequencing primitive
+- `packages/harness/deerflow/config/compound_config.py` exposes narrow config defaults via `AppConfig.compound`
+- Do not wire compound lifecycle into `make_lead_agent()` yet unless a task explicitly asks for runtime integration
+
+**Project Knowledge Store**:
+- `packages/harness/deerflow/knowledge/` is a separate, file-backed project knowledge layer for promoted compound learnings
+- Store promoted items under `.deer-flow/project-knowledge/` as Markdown with YAML frontmatter
+- Keep project knowledge separate from `agents/memory/storage.py` user memory JSON
+- Retrieval is metadata/path-based and embedding-free until a later task explicitly changes that
+
+**Governance Sidecar**:
+- `packages/harness/deerflow/governance/entrix_adapter.py` is the thin subprocess-based Entrix CLI wrapper
+- `packages/harness/deerflow/governance/entrix_mapper.py` converts Entrix JSON results into DeerFlow-owned review/evidence artifacts
+- Keep Entrix as an external sidecar; do not import Entrix internals into the harness
+
+**Compound Runtime Context**:
+- `packages/harness/deerflow/agents/middlewares/compound_context_middleware.py` is the first live runtime wiring for compound mode
+- It derives `compound_mode`, retrieves project knowledge refs, and injects compact planning/check reminders before model calls
+- It does not execute Entrix automatically and does not replace the existing lead-agent control flow
+- `packages/harness/deerflow/agents/middlewares/compound_governance_middleware.py` runs Entrix only when request metadata explicitly enables compound governance, and writes JSON reports under thread outputs
+- `packages/harness/deerflow/compound/runtime_metadata.py` normalizes compound-related Gateway metadata before it reaches runtime middleware
+
 **Extensions Configuration** (`extensions_config.json`):
 
 MCP servers and skills are configured together in `extensions_config.json` in project root:

@@ -155,6 +155,11 @@ export interface Translations {
     reportIssue: string;
     contactUs: string;
     about: string;
+    compoundStatusTitle: string;
+    compoundStatusDescription: string;
+    compoundKnowledgeRefs: string;
+    compoundRecommendedChecks: string;
+    compoundGovernanceReports: string;
   };
 
   // Conversation

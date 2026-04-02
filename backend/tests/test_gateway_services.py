@@ -100,3 +100,25 @@ def test_build_run_config_with_overrides():
     assert config["configurable"]["model_name"] == "gpt-4"
     assert config["tags"] == ["test"]
     assert config["metadata"]["user"] == "alice"
+
+
+def test_build_run_config_normalizes_compound_metadata():
+    from app.gateway.services import build_run_config
+
+    config = build_run_config(
+        "thread-1",
+        None,
+        {
+            "compound_changed_paths": "backend/packages/harness/deerflow/compound/router.py",
+            "compound_labels": ["compound:deep", None],
+            "compound_diff_size": "320",
+            "compound_governance_enabled": "true",
+            "custom": "keep-me",
+        },
+    )
+
+    assert config["metadata"]["compound_changed_paths"] == ["backend/packages/harness/deerflow/compound/router.py"]
+    assert config["metadata"]["compound_labels"] == ["compound:deep"]
+    assert config["metadata"]["compound_diff_size"] == 320
+    assert config["metadata"]["compound_governance_enabled"] is True
+    assert config["metadata"]["custom"] == "keep-me"

@@ -37,5 +37,11 @@ dependencies = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build]
+include = [
+    "deerflow/**/*.yaml",
+    "deerflow/compound/prompts/*.md",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["deerflow"]

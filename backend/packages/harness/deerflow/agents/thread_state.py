@@ -50,6 +50,10 @@ class ThreadState(AgentState):
     thread_data: NotRequired[ThreadDataState | None]
     title: NotRequired[str | None]
     artifacts: Annotated[list[str], merge_artifacts]
+    compound_mode: NotRequired[str | None]
+    project_knowledge_refs: NotRequired[list[str] | None]
+    compound_recommended_checks: NotRequired[list[str] | None]
+    compound_governance_artifacts: NotRequired[list[str] | None]
     todos: NotRequired[list | None]
     uploaded_files: NotRequired[list[dict] | None]
     viewed_images: Annotated[dict[str, ViewedImageData], merge_viewed_images]  # image_path -> {base64, mime_type}

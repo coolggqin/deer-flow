@@ -36,7 +36,14 @@ class RunCreateRequest(BaseModel):
     assistant_id: str | None = Field(default=None, description="Agent / assistant to use")
     input: dict[str, Any] | None = Field(default=None, description="Graph input (e.g. {messages: [...]})")
     command: dict[str, Any] | None = Field(default=None, description="LangGraph Command")
-    metadata: dict[str, Any] | None = Field(default=None, description="Run metadata")
+    metadata: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "Run metadata. Compound-aware runs may supply fields such as "
+            "`compound_changed_paths`, `compound_labels`, `compound_diff_size`, "
+            "`compound_base_ref`, `compound_repo_root`, and `compound_governance_enabled`."
+        ),
+    )
     config: dict[str, Any] | None = Field(default=None, description="RunnableConfig overrides")
     webhook: str | None = Field(default=None, description="Completion callback URL")
     checkpoint_id: str | None = Field(default=None, description="Resume from checkpoint")

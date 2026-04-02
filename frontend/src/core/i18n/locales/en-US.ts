@@ -218,6 +218,12 @@ export const enUS: Translations = {
     reportIssue: "Report a issue",
     contactUs: "Contact us",
     about: "About DeerFlow",
+    compoundStatusTitle: "Compound Context",
+    compoundStatusDescription:
+      "This thread is running with compound-aware planning and governance context.",
+    compoundKnowledgeRefs: "Knowledge refs",
+    compoundRecommendedChecks: "Recommended checks",
+    compoundGovernanceReports: "Governance reports",
   },
 
   // Conversation

@@ -63,6 +63,16 @@ The frontend is a stateful chat application. Users create **threads** (conversat
 3. TanStack Query manages server state; localStorage stores user settings
 4. Components subscribe to thread state and render updates
 
+### Compound Runtime Surface
+
+- `src/core/threads/types.ts` includes optional compound fields from backend thread state:
+  - `compound_mode`
+  - `project_knowledge_refs`
+  - `compound_recommended_checks`
+  - `compound_governance_artifacts`
+- `src/components/workspace/compound-status-card.tsx` renders this state in the chat UI when present
+- Governance report files reuse the existing artifact display/download flow rather than introducing a separate frontend transport
+
 ### Key Patterns
 
 - **Server Components by default**, `"use client"` only for interactive components

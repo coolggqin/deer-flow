@@ -498,7 +498,10 @@ async def get_thread(thread_id: str, request: Request) -> ThreadResponse:
         created_at=str(record.get("created_at", "")),  # type: ignore[union-attr]
         updated_at=str(record.get("updated_at", "")),  # type: ignore[union-attr]
         metadata=record.get("metadata", {}),  # type: ignore[union-attr]
-        values=serialize_channel_values(channel_values),
+        values={
+            **(record.get("values", {}) if isinstance(record, dict) else {}),
+            **serialize_channel_values(channel_values),
+        },
     )
 
 
@@ -618,12 +621,13 @@ async def update_thread_state(thread_id: str, body: ThreadStateUpdateRequest, re
     if isinstance(new_config, dict):
         new_checkpoint_id = new_config.get("configurable", {}).get("checkpoint_id")
 
-    # Sync title changes to the Store so /threads/search reflects them immediately.
-    if store is not None and body.values and "title" in body.values:
+    # Sync updated values to the Store so user-visible thread metadata
+    # reflects manual state writes immediately.
+    if store is not None and body.values:
         try:
-            await _store_upsert(store, thread_id, values={"title": body.values["title"]})
+            await _store_upsert(store, thread_id, values=body.values)
         except Exception:
-            logger.debug("Failed to sync title to store for thread %s (non-fatal)", thread_id)
+            logger.debug("Failed to sync values to store for thread %s (non-fatal)", thread_id)
 
     return ThreadStateResponse(
         values=serialize_channel_values(channel_values),
